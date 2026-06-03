@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SG Quest</title>
+    <style>
+        :root { --sg-red: #EE2523; --sg-white: #FFFFFF; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f0f0; padding: 20px; text-align: center; margin: 0; padding-bottom: 60px; }
+        h1 { color: var(--sg-red); margin-top: 10px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; max-width: 600px; margin: auto; }
+        .card { background: var(--sg-white); padding: 20px; border-radius: 12px; border-bottom: 5px solid var(--sg-red); cursor: pointer; transition: 0.2s; }
+        .card:hover { transform: scale(1.02); }
+        .done { background: #fee; border-bottom: 5px solid #aaa; }
+        #game-area, #start-screen { background: var(--sg-white); padding: 30px; border-radius: 12px; max-width: 500px; margin: 20px auto; border: 2px solid var(--sg-red); }
+        #timer-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--sg-red); color: white; padding: 10px 0; font-weight: bold; font-size: 1.2em; z-index: 100; }
+        input { padding: 10px; width: 80%; margin: 15px 0; border: 1px solid #ccc; border-radius: 4px; }
+        button { background: var(--sg-red); color: white; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        .instructions { background: #f9f9f9; padding: 15px; border-radius: 8px; text-align: left; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+
+    <h1>SG Quest</h1>
+    
+    <div id="start-screen">
+        <h2>Ready to begin?</h2>
+        <p>Your time starts once you click the button below!</p>
+        <button onclick="startQuest()">START QUEST</button>
+    </div>
+    
+    <div id="dashboard" class="grid" style="display:none;"></div>
+    <div id="game-area" style="display:none;"></div>
+    
+    <div id="timer-bar">Time Taken: 00:00</div>
+
+    <script>
+        // Load data from memory or initialize
+        let startTime = JSON.parse(localStorage.getItem('sgQuestStartTime'));
+        let stations = JSON.parse(localStorage.getItem('sgQuestStations')) || [
+            { id: 0, title: "Hawker Master", desc: "Assemble Dishes", steps: ["chicken rice", "hokkien mee", "satay", "roti prata"], currentStep: 0, instr: "Arrange ingredients. Type the dish name one by one.", completed: false },
+            { id: 1, title: "Singlish Decoder", desc: "Match Slang", instr: "Match the slang cards. Type the 4-letter secret code.", answer: "chop", completed: false },
+            { id: 2, title: "MRT Network", desc: "Fix the Lines", instr: "Solve the math riddle and type the result.", answer: "8", completed: false },
+            { id: 3, title: "National History", desc: "Vault Code", instr: "Combine the digits to find the 4-digit code.", answer: "0859", completed: false },
+            { id: 4, title: "Merlion Build", desc: "Build & Verify", instr: "Type 'DONE' after Game Master approval.", answer: "done", completed: false }
+        ];
+
+        function saveData() {
+            localStorage.setItem('sgQuestStations', JSON.stringify(stations));
+            localStorage.setItem('sgQuestStartTime', JSON.stringify(startTime));
+        }
+
+        // Auto-resume check
+        if (startTime) {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'grid';
+            setInterval(updateTimer, 1000);
+        }
+
+        function startQuest() {
+            startTime = Date.now();
+            saveData();
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'grid';
+            setInterval(updateTimer, 1000);
+            renderDashboard();
+        }
+
+        function updateTimer() {
+            if (!startTime) return;
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const secs = (elapsed % 60).toString().padStart(2, '0');
+            document.getElementById('timer-bar').innerText = `Time Taken: ${mins}:${secs}`;
+            
+            if (stations.every(s => s.completed)) {
+                document.getElementById('timer-bar').innerText = `Final Time: ${mins}:${secs}`;
+            }
+        }
+
+        function renderDashboard() {
+            document.getElementById('dashboard').style.display = 'grid';
+            document.getElementById('game-area').style.display = 'none';
+            document.getElementById('dashboard').innerHTML = stations.map((s, i) => `
+                <div class="card ${s.completed ? 'done' : ''}" onclick="loadStation(${i})">
+                    <h3>${s.title}</h3>
+                    <p>${s.completed ? '✅ Completed' : s.desc}</p>
+                </div>
+            `).join('');
+        }
+
+        function loadStation(i) {
+            const s = stations[i];
+            document.getElementById('dashboard').style.display = 'none';
+            const area = document.getElementById('game-area');
+            area.style.display = 'block';
+            let content = `<h2 style="color:var(--sg-red)">${s.title}</h2><div class="instructions">${s.instr}</div>`;
+            if (i === 0 && !s.completed) content += `<p>Dish ${s.currentStep + 1} of 4</p>`;
+            content += `<input type="text" id="answer" placeholder="Enter solution...">
+                        <br><button onclick="check(${i})">Submit</button>
+                        <button onclick="renderDashboard()" style="background:#666">Back</button>`;
+            area.innerHTML = content;
+        }
+
+        function check(i) {
+            const val = document.getElementById('answer').value.toLowerCase().trim();
+            const s = stations[i];
+            if (i === 0) {
+                if (val === s.steps[s.currentStep]) {
+                    s.currentStep++;
+                    if (s.currentStep === s.steps.length) s.completed = true;
+                    saveData();
+                    s.completed ? renderDashboard() : loadStation(i);
+                } else { alert("Incorrect!"); }
+            } else if (val === s.answer) {
+                s.completed = true;
+                saveData();
+                renderDashboard();
+            } else { alert("Incorrect!"); }
+        }
+
+        if (startTime) renderDashboard();
+    </script>
+</body>
+</html>
