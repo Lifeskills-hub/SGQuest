@@ -13,7 +13,8 @@
         .card { background: var(--sg-white); padding: 20px; border-radius: 12px; border-bottom: 5px solid var(--sg-red); cursor: pointer; transition: 0.2s; }
         .card:hover { transform: scale(1.02); }
         .done { background: #fee; border-bottom: 5px solid #aaa; }
-        #game-area { background: var(--sg-white); padding: 30px; border-radius: 12px; max-width: 500px; margin: 20px auto; border: 2px solid var(--sg-red); text-align: left; }
+        #game-area, #start-screen { background: var(--sg-white); padding: 30px; border-radius: 12px; max-width: 500px; margin: 20px auto; border: 2px solid var(--sg-red); text-align: left; }
+        #timer-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--sg-red); color: white; padding: 10px 0; font-weight: bold; font-size: 1.2em; z-index: 100; }
         input { padding: 10px; width: 80%; margin: 15px 0; border: 1px solid #ccc; border-radius: 4px; }
         button { background: var(--sg-red); color: white; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
         .instructions { background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid var(--sg-red); }
@@ -25,25 +26,55 @@
 <body>
 
     <h1>SG Quest</h1>
-    <div id="dashboard" class="grid"></div>
+    
+    <div id="start-screen">
+        <h2>Ready to begin?</h2>
+        <button onclick="startQuest()">START QUEST</button>
+    </div>
+    
+    <div id="dashboard" class="grid" style="display:none;"></div>
     <div id="game-area" style="display:none;"></div>
     
     <div id="winner-screen">
         <h1 style="font-size: 2.5em; margin-bottom: 20px;">🎉 QUEST COMPLETE! 🎉</h1>
+        <p id="final-stats" style="font-size: 1.5em;"></p>
         <button onclick="document.getElementById('winner-screen').style.display='none'">Close</button>
     </div>
+    
+    <div id="timer-bar">Time Taken: 00:00</div>
 
     <script>
+        let startTime = JSON.parse(localStorage.getItem('sgQuestStartTime'));
         let stations = JSON.parse(localStorage.getItem('sgQuestStations')) || [
             { id: 0, title: "Hawker Master", desc: "Assemble hawker food props", instr: "Arrange ingredients. Type the 5 dishes in any order (Game Master will confirm).", steps: ["chicken rice", "nasi lemak", "prawn noodles", "satay", "kaya toast"], foundDishes: [], completed: false },
             { id: 1, title: "Lingo Frenzy", desc: "Speak languages", instr: "Say: 'Singapore is a clean and green country' in Malay, Chinese, or Tamil.", code: "singapore", completed: false },
             { id: 2, title: "Merlion Hunt", desc: "Search SG Landmarks", instr: "Find the names of famous landmarks in Singapore with the highest visitor volume. Once identified, use the hint below to crack the code.<br><br><b>Hint:</b> Where the rain falls indoors and the flowers never wither; where the stone beast guards the river and three pillars reach for the clouds.", code: "jgms", completed: false },
-            { id: 3, title: "Lifestyle Spot", desc: "Find hidden icons", instr: "Find hidden icons in photos. Total count = Vault Code.", completed: false },
+            { id: 3, title: "Lifestyle Spot", desc: "Find hidden icons", instr: "To unlock the archive of Singapore, trace the Path of Progress: The Protector -> The Guardian -> The Judge -> The Traveler. Count the specific architectural details on each to uncover the 4-digit code.", code: "3257", completed: false },
             { id: 4, title: "Traditional Games", desc: "Country eraser battle", instr: "Win 2 out of 3 rounds of the country eraser battle.", completed: false },
             { id: 5, title: "Rojak Match", desc: "Match cultures", instr: "Match the correct photos of different cultural elements.", completed: false }
         ];
 
-        function saveData() { localStorage.setItem('sgQuestStations', JSON.stringify(stations)); }
+        function saveData() { 
+            localStorage.setItem('sgQuestStations', JSON.stringify(stations)); 
+            localStorage.setItem('sgQuestStartTime', JSON.stringify(startTime));
+        }
+
+        function startQuest() {
+            startTime = Date.now();
+            saveData();
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'grid';
+            setInterval(updateTimer, 1000);
+            renderDashboard();
+        }
+
+        function updateTimer() {
+            if (!startTime || stations.every(s => s.completed)) return;
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
+            const secs = (elapsed % 60).toString().padStart(2, '0');
+            document.getElementById('timer-bar').innerText = `Time Taken: ${mins}:${secs}`;
+        }
 
         function renderDashboard() {
             document.getElementById('dashboard').style.display = 'grid';
@@ -80,7 +111,7 @@
                 <input type="text" id="secret-code" placeholder="Enter secret code...">
                 <br><button onclick="checkCode(${i})">Submit Code</button>`;
             } else if (stations[i].code) {
-                content += `<input type="text" id="secret-code" placeholder="Enter secret code...">
+                content += `<input type="text" id="secret-code" placeholder="Enter code...">
                     <br><button onclick="checkCode(${i})">Submit Code</button>`;
             } else {
                 content += `<p><i>Station Master: Verify completion!</i></p>
@@ -99,7 +130,12 @@
         function completeStation(i) {
             stations[i].completed = true;
             saveData();
-            renderDashboard();
+            if (stations.every(st => st.completed)) {
+                const elapsedText = document.getElementById('timer-bar').innerText.replace('Time Taken: ', '');
+                document.getElementById('final-stats').innerText = `Final Time: ${elapsedText}`;
+                document.getElementById('winner-screen').style.display = 'flex';
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            } else renderDashboard();
         }
 
         function checkHawker(i) {
@@ -113,7 +149,12 @@
             } else { alert("Incorrect or already entered!"); }
         }
 
-        renderDashboard();
+        if (startTime) {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'grid';
+            setInterval(updateTimer, 1000);
+            renderDashboard();
+        }
     </script>
 </body>
 </html>
