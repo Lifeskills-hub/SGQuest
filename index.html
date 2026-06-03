@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SG Quest</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
     <style>
         :root { --sg-red: #EE2523; --sg-white: #FFFFFF; }
-        body { font-family: 'Segoe UI', sans-serif; background: #f0f0f0; padding: 20px; text-align: center; margin: 0; padding-bottom: 60px; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f0f0; padding: 20px; text-align: center; margin: 0; padding-bottom: 80px; }
         h1 { color: var(--sg-red); margin-top: 10px; }
         .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; max-width: 600px; margin: auto; }
         .card { background: var(--sg-white); padding: 20px; border-radius: 12px; border-bottom: 5px solid var(--sg-red); cursor: pointer; transition: 0.2s; }
@@ -17,6 +18,9 @@
         input { padding: 10px; width: 80%; margin: 15px 0; border: 1px solid #ccc; border-radius: 4px; }
         button { background: var(--sg-red); color: white; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
         .instructions { background: #f9f9f9; padding: 15px; border-radius: 8px; text-align: left; margin-bottom: 15px; }
+        ul { list-style-type: none; padding: 0; color: #555; }
+        li { background: #eee; margin: 5px 0; padding: 5px; border-radius: 4px; }
+        #winner-screen { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(238, 37, 35, 0.95); z-index:999; color:white; flex-direction:column; align-items:center; justify-content:center; }
     </style>
 </head>
 <body>
@@ -32,29 +36,27 @@
     <div id="dashboard" class="grid" style="display:none;"></div>
     <div id="game-area" style="display:none;"></div>
     
+    <div id="winner-screen">
+        <h1 style="font-size: 2.5em; margin-bottom: 20px;">🎉 QUEST COMPLETE! 🎉</h1>
+        <p id="final-stats" style="font-size: 1.5em;"></p>
+        <button onclick="document.getElementById('winner-screen').style.display='none'" style="background:white; color:var(--sg-red); font-size: 1.2em;">Close</button>
+    </div>
+    
     <div id="timer-bar">Time Taken: 00:00</div>
 
     <script>
-        // Load data from memory or initialize
         let startTime = JSON.parse(localStorage.getItem('sgQuestStartTime'));
         let stations = JSON.parse(localStorage.getItem('sgQuestStations')) || [
-            { id: 0, title: "Hawker Master", desc: "Assemble Dishes", steps: ["chicken rice", "hokkien mee", "satay", "roti prata"], currentStep: 0, instr: "Arrange ingredients. Type the dish name one by one.", completed: false },
-            { id: 1, title: "Singlish Decoder", desc: "Match Slang", instr: "Match the slang cards. Type the 4-letter secret code.", answer: "chope", completed: false },
+            { id: 0, title: "Hawker Master", desc: "Assemble Dishes", steps: ["chicken rice", "nasi lemak", "prawn noodles", "satay", "kaya toast"], foundDishes: [], instr: "Arrange ingredients. Type the 5 dishes in any order (Game Master will confirm).", completed: false },
+            { id: 1, title: "Singlish Decoder", desc: "Match Slang", instr: "Match the slang cards. Type the 4-letter secret code.", answer: "chop", completed: false },
             { id: 2, title: "MRT Network", desc: "Fix the Lines", instr: "Solve the math riddle and type the result.", answer: "8", completed: false },
-            { id: 3, title: "National History", desc: "Vault Code", instr: "Combine the digits to find the 4-digit code.", answer: "0859", completed: false },
+            { id: 3, title: "National History", desc: "Vault Code", instr: "To unlock the archive of Singapore, trace the Path of Progress: The Protector -> The Guardian -> The Judge -> The Traveler are all around the room.The answer is staring right back at you.", answer: "3257", completed: false },
             { id: 4, title: "Merlion Build", desc: "Build & Verify", instr: "Type 'DONE' after Game Master approval.", answer: "done", completed: false }
         ];
 
         function saveData() {
             localStorage.setItem('sgQuestStations', JSON.stringify(stations));
             localStorage.setItem('sgQuestStartTime', JSON.stringify(startTime));
-        }
-
-        // Auto-resume check
-        if (startTime) {
-            document.getElementById('start-screen').style.display = 'none';
-            document.getElementById('dashboard').style.display = 'grid';
-            setInterval(updateTimer, 1000);
         }
 
         function startQuest() {
@@ -67,35 +69,40 @@
         }
 
         function updateTimer() {
-            if (!startTime) return;
+            if (!startTime || stations.every(s => s.completed)) return;
             const elapsed = Math.floor((Date.now() - startTime) / 1000);
             const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
             const secs = (elapsed % 60).toString().padStart(2, '0');
             document.getElementById('timer-bar').innerText = `Time Taken: ${mins}:${secs}`;
-            
-            if (stations.every(s => s.completed)) {
-                document.getElementById('timer-bar').innerText = `Final Time: ${mins}:${secs}`;
-            }
         }
 
         function renderDashboard() {
             document.getElementById('dashboard').style.display = 'grid';
             document.getElementById('game-area').style.display = 'none';
-            document.getElementById('dashboard').innerHTML = stations.map((s, i) => `
-                <div class="card ${s.completed ? 'done' : ''}" onclick="loadStation(${i})">
-                    <h3>${s.title}</h3>
-                    <p>${s.completed ? '✅ Completed' : s.desc}</p>
+            document.getElementById('dashboard').innerHTML = `
+                <div style="grid-column: span 2; margin-bottom: 10px;">
+                    <button onclick="if(confirm('Restart Quest?')) { localStorage.clear(); location.reload(); }" style="background:#666">RESET QUEST</button>
                 </div>
-            `).join('');
+                ${stations.map((s, i) => `
+                    <div class="card ${s.completed ? 'done' : ''}" onclick="loadStation(${i})">
+                        <h3>${s.title}</h3>
+                        <p>${s.completed ? '✅ Completed' : s.desc}</p>
+                    </div>
+                `).join('')}`;
         }
 
         function loadStation(i) {
+            if (stations[i].completed) return;
             const s = stations[i];
             document.getElementById('dashboard').style.display = 'none';
             const area = document.getElementById('game-area');
             area.style.display = 'block';
             let content = `<h2 style="color:var(--sg-red)">${s.title}</h2><div class="instructions">${s.instr}</div>`;
-            if (i === 0 && !s.completed) content += `<p>Dish ${s.currentStep + 1} of 4</p>`;
+            
+            if (i === 0) {
+                content += `<p>Dishes found: <strong>${s.foundDishes.length} / 5</strong></p><ul>${s.foundDishes.map(d => `<li>✅ ${d.toUpperCase()}</li>`).join('')}</ul>`;
+            }
+            
             content += `<input type="text" id="answer" placeholder="Enter solution...">
                         <br><button onclick="check(${i})">Submit</button>
                         <button onclick="renderDashboard()" style="background:#666">Back</button>`;
@@ -105,21 +112,27 @@
         function check(i) {
             const val = document.getElementById('answer').value.toLowerCase().trim();
             const s = stations[i];
+            
             if (i === 0) {
-                if (val === s.steps[s.currentStep]) {
-                    s.currentStep++;
-                    if (s.currentStep === s.steps.length) s.completed = true;
+                if (s.steps.includes(val) && !s.foundDishes.includes(val)) {
+                    s.foundDishes.push(val);
+                    if (s.foundDishes.length === s.steps.length) s.completed = true;
                     saveData();
                     s.completed ? renderDashboard() : loadStation(i);
+                } else { alert("Incorrect or already entered!"); }
+            } else {
+                if (val === s.answer) {
+                    s.completed = true;
+                    saveData();
+                    if (stations.every(st => st.completed)) {
+                        const elapsedText = document.getElementById('timer-bar').innerText.replace('Time Taken: ', '');
+                        document.getElementById('final-stats').innerText = `Final Time: ${elapsedText}`;
+                        document.getElementById('winner-screen').style.display = 'flex';
+                        confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                    } else renderDashboard();
                 } else { alert("Incorrect!"); }
-            } else if (val === s.answer) {
-                s.completed = true;
-                saveData();
-                renderDashboard();
-            } else { alert("Incorrect!"); }
+            }
         }
-
-        if (startTime) renderDashboard();
     </script>
 </body>
 </html>
