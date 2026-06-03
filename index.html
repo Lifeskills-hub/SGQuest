@@ -13,126 +13,107 @@
         .card { background: var(--sg-white); padding: 20px; border-radius: 12px; border-bottom: 5px solid var(--sg-red); cursor: pointer; transition: 0.2s; }
         .card:hover { transform: scale(1.02); }
         .done { background: #fee; border-bottom: 5px solid #aaa; }
-        #game-area, #start-screen { background: var(--sg-white); padding: 30px; border-radius: 12px; max-width: 500px; margin: 20px auto; border: 2px solid var(--sg-red); }
-        #timer-bar { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--sg-red); color: white; padding: 10px 0; font-weight: bold; font-size: 1.2em; z-index: 100; }
+        #game-area { background: var(--sg-white); padding: 30px; border-radius: 12px; max-width: 500px; margin: 20px auto; border: 2px solid var(--sg-red); text-align: left; }
         input { padding: 10px; width: 80%; margin: 15px 0; border: 1px solid #ccc; border-radius: 4px; }
         button { background: var(--sg-red); color: white; border: none; padding: 12px 20px; border-radius: 5px; cursor: pointer; font-weight: bold; }
-        .instructions { background: #f9f9f9; padding: 15px; border-radius: 8px; text-align: left; margin-bottom: 15px; }
+        .instructions { background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid var(--sg-red); }
         ul { list-style-type: none; padding: 0; color: #555; }
-        li { background: #eee; margin: 5px 0; padding: 5px; border-radius: 4px; }
+        li { background: #eee; margin: 5px 0; padding: 5px; border-radius: 4px; font-size: 0.9em; }
         #winner-screen { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(238, 37, 35, 0.95); z-index:999; color:white; flex-direction:column; align-items:center; justify-content:center; }
     </style>
 </head>
 <body>
 
     <h1>SG Quest</h1>
-    
-    <div id="start-screen">
-        <h2>Ready to begin?</h2>
-        <p>Your time starts once you click the button below!</p>
-        <button onclick="startQuest()">START QUEST</button>
-    </div>
-    
-    <div id="dashboard" class="grid" style="display:none;"></div>
+    <div id="dashboard" class="grid"></div>
     <div id="game-area" style="display:none;"></div>
     
     <div id="winner-screen">
         <h1 style="font-size: 2.5em; margin-bottom: 20px;">🎉 QUEST COMPLETE! 🎉</h1>
-        <p id="final-stats" style="font-size: 1.5em;"></p>
-        <button onclick="document.getElementById('winner-screen').style.display='none'" style="background:white; color:var(--sg-red); font-size: 1.2em;">Close</button>
+        <button onclick="document.getElementById('winner-screen').style.display='none'">Close</button>
     </div>
-    
-    <div id="timer-bar">Time Taken: 00:00</div>
 
     <script>
-        let startTime = JSON.parse(localStorage.getItem('sgQuestStartTime'));
         let stations = JSON.parse(localStorage.getItem('sgQuestStations')) || [
-            { id: 0, title: "Hawker Master", desc: "Assemble Dishes", steps: ["chicken rice", "nasi lemak", "prawn noodles", "satay", "kaya toast"], foundDishes: [], instr: "Arrange ingredients. Type the 5 dishes in any order (Game Master will confirm).", completed: false },
-            { id: 1, title: "Singlish Decoder", desc: "Match Slang", instr: "Match the slang cards. Type the 4-letter secret code.", answer: "chop", completed: false },
-            { id: 2, title: "MRT Network", desc: "Fix the Lines", instr: "Solve the math riddle and type the result.", answer: "8", completed: false },
-            { id: 3, title: "National History", desc: "Vault Code", instr: "To unlock the archive of Singapore, trace the Path of Progress: The Protector -> The Guardian -> The Judge -> The Traveler are all around the room.The answer is staring right back at you.", answer: "3257", completed: false },
-            { id: 4, title: "Merlion Build", desc: "Build & Verify", instr: "Type 'DONE' after Game Master approval.", answer: "done", completed: false }
+            { id: 0, title: "Hawker Master", desc: "Assemble hawker food props", instr: "Arrange ingredients. Type the 5 dishes in any order (Game Master will confirm).", steps: ["chicken rice", "nasi lemak", "prawn noodles", "satay", "kaya toast"], foundDishes: [], completed: false },
+            { id: 1, title: "Lingo Frenzy", desc: "Speak languages", instr: "Say: 'Singapore is a clean and green country' in Malay, Chinese, or Tamil.", code: "singapore", completed: false },
+            { id: 2, title: "Merlion Hunt", desc: "Search SG Landmarks", instr: "Find the names of famous landmarks in Singapore with the highest visitor volume. Once identified, use the hint below to crack the code.<br><br><b>Hint:</b> Where the rain falls indoors and the flowers never wither; where the stone beast guards the river and three pillars reach for the clouds.", code: "jgms", completed: false },
+            { id: 3, title: "Lifestyle Spot", desc: "Find hidden icons", instr: "Find hidden icons in photos. Total count = Vault Code.", completed: false },
+            { id: 4, title: "Traditional Games", desc: "Country eraser battle", instr: "Win 2 out of 3 rounds of the country eraser battle.", completed: false },
+            { id: 5, title: "Rojak Match", desc: "Match cultures", instr: "Match the correct photos of different cultural elements.", completed: false }
         ];
 
-        function saveData() {
-            localStorage.setItem('sgQuestStations', JSON.stringify(stations));
-            localStorage.setItem('sgQuestStartTime', JSON.stringify(startTime));
-        }
-
-        function startQuest() {
-            startTime = Date.now();
-            saveData();
-            document.getElementById('start-screen').style.display = 'none';
-            document.getElementById('dashboard').style.display = 'grid';
-            setInterval(updateTimer, 1000);
-            renderDashboard();
-        }
-
-        function updateTimer() {
-            if (!startTime || stations.every(s => s.completed)) return;
-            const elapsed = Math.floor((Date.now() - startTime) / 1000);
-            const mins = Math.floor(elapsed / 60).toString().padStart(2, '0');
-            const secs = (elapsed % 60).toString().padStart(2, '0');
-            document.getElementById('timer-bar').innerText = `Time Taken: ${mins}:${secs}`;
-        }
+        function saveData() { localStorage.setItem('sgQuestStations', JSON.stringify(stations)); }
 
         function renderDashboard() {
             document.getElementById('dashboard').style.display = 'grid';
             document.getElementById('game-area').style.display = 'none';
             document.getElementById('dashboard').innerHTML = `
-                <div style="grid-column: span 2; margin-bottom: 10px;">
-                    <button onclick="if(confirm('Restart Quest?')) { localStorage.clear(); location.reload(); }" style="background:#666">RESET QUEST</button>
-                </div>
+                <div style="grid-column: span 2;"><button onclick="if(confirm('Reset?')) { localStorage.clear(); location.reload(); }">RESET QUEST</button></div>
                 ${stations.map((s, i) => `
-                    <div class="card ${s.completed ? 'done' : ''}" onclick="loadStation(${i})">
+                    <div class="card ${s.completed ? 'done' : ''}" onclick="openStation(${i})">
                         <h3>${s.title}</h3>
                         <p>${s.completed ? '✅ Completed' : s.desc}</p>
                     </div>
                 `).join('')}`;
         }
 
-        function loadStation(i) {
+        function openStation(i) {
             if (stations[i].completed) return;
-            const s = stations[i];
-            document.getElementById('dashboard').style.display = 'none';
             const area = document.getElementById('game-area');
+            document.getElementById('dashboard').style.display = 'none';
             area.style.display = 'block';
-            let content = `<h2 style="color:var(--sg-red)">${s.title}</h2><div class="instructions">${s.instr}</div>`;
-            
-            if (i === 0) {
-                content += `<p>Dishes found: <strong>${s.foundDishes.length} / 5</strong></p><ul>${s.foundDishes.map(d => `<li>✅ ${d.toUpperCase()}</li>`).join('')}</ul>`;
+
+            let content = `<h2>${stations[i].title}</h2><div class="instructions">${stations[i].instr}</div>`;
+
+            if (stations[i].title === "Hawker Master") {
+                content += `<p>Dishes found: ${stations[i].foundDishes.length} / 5</p>
+                    <ul>${stations[i].foundDishes.map(d => `<li>✅ ${d.toUpperCase()}</li>`).join('')}</ul>
+                    <input type="text" id="answer" placeholder="Enter dish...">
+                    <br><button onclick="checkHawker(${i})">Submit</button>`;
+            } else if (stations[i].title === "Lingo Frenzy") {
+                content += `<ul>
+                    <li><b>Chinese:</b> 新加坡是一个清洁与绿化的国家</li>
+                    <li><b>Malay:</b> Singapura adalah sebuah negara yang bersih dan hijau.</li>
+                    <li><b>Tamil:</b> சிங்கப்பூர் ஒரு தூய்மையான மற்றும் பசுமையான நாடாகும்.</li>
+                </ul>
+                <input type="text" id="secret-code" placeholder="Enter secret code...">
+                <br><button onclick="checkCode(${i})">Submit Code</button>`;
+            } else if (stations[i].code) {
+                content += `<input type="text" id="secret-code" placeholder="Enter secret code...">
+                    <br><button onclick="checkCode(${i})">Submit Code</button>`;
+            } else {
+                content += `<p><i>Station Master: Verify completion!</i></p>
+                    <button onclick="completeStation(${i})">Verify & Complete</button>`;
             }
-            
-            content += `<input type="text" id="answer" placeholder="Enter solution...">
-                        <br><button onclick="check(${i})">Submit</button>
-                        <button onclick="renderDashboard()" style="background:#666">Back</button>`;
+            content += `<br><br><button onclick="renderDashboard()" style="background:#666">Back</button>`;
             area.innerHTML = content;
         }
 
-        function check(i) {
+        function checkCode(i) {
+            const input = document.getElementById('secret-code').value.toLowerCase().trim();
+            if (input === stations[i].code) completeStation(i);
+            else alert("Incorrect code!");
+        }
+
+        function completeStation(i) {
+            stations[i].completed = true;
+            saveData();
+            renderDashboard();
+        }
+
+        function checkHawker(i) {
             const val = document.getElementById('answer').value.toLowerCase().trim();
             const s = stations[i];
-            
-            if (i === 0) {
-                if (s.steps.includes(val) && !s.foundDishes.includes(val)) {
-                    s.foundDishes.push(val);
-                    if (s.foundDishes.length === s.steps.length) s.completed = true;
-                    saveData();
-                    s.completed ? renderDashboard() : loadStation(i);
-                } else { alert("Incorrect or already entered!"); }
-            } else {
-                if (val === s.answer) {
-                    s.completed = true;
-                    saveData();
-                    if (stations.every(st => st.completed)) {
-                        const elapsedText = document.getElementById('timer-bar').innerText.replace('Time Taken: ', '');
-                        document.getElementById('final-stats').innerText = `Final Time: ${elapsedText}`;
-                        document.getElementById('winner-screen').style.display = 'flex';
-                        confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
-                    } else renderDashboard();
-                } else { alert("Incorrect!"); }
-            }
+            if (s.steps.includes(val) && !s.foundDishes.includes(val)) {
+                s.foundDishes.push(val);
+                if (s.foundDishes.length === s.steps.length) s.completed = true;
+                saveData();
+                s.completed ? renderDashboard() : openStation(i);
+            } else { alert("Incorrect or already entered!"); }
         }
+
+        renderDashboard();
     </script>
 </body>
 </html>
