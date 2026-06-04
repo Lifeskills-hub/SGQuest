@@ -15,7 +15,6 @@
         .card:hover { transform: scale(1.02); }
         .done { background: #fee; border-bottom: 5px solid #aaa; }
         
-        /* Updated Start Screen for Size and Centering */
         #start-screen { background: var(--sg-white); padding: 60px 20px; border-radius: 12px; max-width: 500px; margin: 40px auto; border: 2px solid var(--sg-red); display: flex; flex-direction: column; align-items: center; justify-content: center; }
         #start-screen h2 { font-size: 3em; margin: 0 0 30px 0; color: #333; }
         #start-screen button { font-size: 2em; padding: 25px 50px; }
@@ -27,7 +26,9 @@
         .instructions { background: #f9f9f9; padding: 15px; border-radius: 8px; margin-bottom: 15px; border-left: 4px solid var(--sg-red); }
         ul { list-style-type: none; padding: 0; color: #555; }
         li { background: #eee; margin: 5px 0; padding: 5px; border-radius: 4px; font-size: 0.9em; }
+        
         #winner-screen { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(238, 37, 35, 0.95); z-index:999; color:white; flex-direction:column; align-items:center; justify-content:center; }
+        #final-stats { font-size: 4em; font-weight: bold; margin: 20px 0; }
     </style>
 </head>
 <body>
@@ -44,8 +45,8 @@
     
     <div id="winner-screen">
         <h1 style="font-size: 2.5em; margin-bottom: 20px;">🎉 QUEST COMPLETE! 🎉</h1>
-        <p id="final-stats" style="font-size: 1.5em;"></p>
-        <button onclick="document.getElementById('winner-screen').style.display='none'">Close</button>
+        <p id="final-stats"></p>
+        <button onclick="document.getElementById('winner-screen').style.display='none'" style="background:white; color:var(--sg-red); font-size: 1.5em; padding: 15px 30px;">Close</button>
     </div>
     
     <div id="timer-bar">Time Taken: 00:00</div>
@@ -97,7 +98,12 @@
         }
 
         function openStation(i) {
+            if (stations.every(s => s.completed)) {
+                showWinnerScreen();
+                return;
+            }
             if (stations[i].completed) return;
+            
             const area = document.getElementById('game-area');
             document.getElementById('dashboard').style.display = 'none';
             area.style.display = 'block';
@@ -138,11 +144,15 @@
             stations[i].completed = true;
             saveData();
             if (stations.every(st => st.completed)) {
-                const elapsedText = document.getElementById('timer-bar').innerText.replace('Time Taken: ', '');
-                document.getElementById('final-stats').innerText = `Final Time: ${elapsedText}`;
-                document.getElementById('winner-screen').style.display = 'flex';
-                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+                showWinnerScreen();
             } else renderDashboard();
+        }
+
+        function showWinnerScreen() {
+            const elapsedText = document.getElementById('timer-bar').innerText.replace('Time Taken: ', '');
+            document.getElementById('final-stats').innerText = `${elapsedText}`;
+            document.getElementById('winner-screen').style.display = 'flex';
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
         }
 
         function checkHawker(i) {
