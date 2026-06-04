@@ -58,8 +58,8 @@
             { id: 1, title: "Lingo Frenzy", desc: "Speak languages", instr: "Say: 'Singapore is a clean and green country' in Malay, Chinese, or Tamil.", code: "singapore", completed: false },
             { id: 2, title: "Merlion Hunt", desc: "Search SG Landmarks", instr: "Find the names of famous landmarks in Singapore with the highest visitor volume. Once identified, use the hint below to crack the code.<br><br><b>Hint:</b> Where the rain falls indoors and the flowers never wither; where the stone beast guards the river and three pillars reach for the clouds.", code: "jgms", completed: false },
             { id: 3, title: "Lifestyle Spot", desc: "Find hidden icons", instr: "To unlock the archive of Singapore, trace the Path of Progress: The Protector -> The Guardian -> The Judge -> The Traveler. Count the specific architectural details on each to uncover the 4-digit code.", code: "3257", completed: false },
-            { id: 4, title: "Traditional Games", desc: "Country eraser battle", instr: "Win 2 out of 3 rounds of the country eraser battle.", completed: false },
-            { id: 5, title: "Rojak Match", desc: "Match cultures", instr: "Match the correct photos of different cultural elements.", completed: false }
+            { id: 4, title: "Traditional Games", desc: "Country eraser battle", instr: "Win 2 out of 3 rounds of the country eraser battle.", code: "uscan", completed: false },
+            { id: 5, title: "Rojak Match", desc: "Match cultures", instr: "Match the correct photos of different cultural elements.", code: "cmio", completed: false }
         ];
 
         function saveData() { 
@@ -125,7 +125,7 @@
                 <br><button onclick="checkCode(${i})">Submit Code</button>`;
             } else if (stations[i].code) {
                 content += `<input type="text" id="secret-code" placeholder="Enter code...">
-                    <br><button onclick="checkCode(${i})">Submit Code</button>`;
+                <br><button onclick="checkCode(${i})">Submit Code</button>`;
             } else {
                 content += `<p><i>Station Master: Verify completion!</i></p>
                     <button onclick="completeStation(${i})">Verify & Complete</button>`;
@@ -136,7 +136,7 @@
 
         function checkCode(i) {
             const input = document.getElementById('secret-code').value.toLowerCase().trim();
-            if (input === stations[i].code) completeStation(i);
+            if (input === stations[i].code.toLowerCase()) completeStation(i);
             else alert("Incorrect code!");
         }
 
