@@ -111,7 +111,7 @@
             let content = `<h2>${stations[i].title}</h2><div class="instructions">${stations[i].instr}</div>`;
 
             if (stations[i].title === "Hawker Master") {
-                content += `<p>Dishes found: ${stations[i].foundDishes.length} / 5</p>
+                content += `<p>Dishes found: ${stations[i].foundDishes.length} / 6</p>
                     <ul>${stations[i].foundDishes.map(d => `<li>✅ ${d.toUpperCase()}</li>`).join('')}</ul>
                     <input type="text" id="answer" placeholder="Enter dish...">
                     <br><button onclick="checkHawker(${i})">Submit</button>`;
